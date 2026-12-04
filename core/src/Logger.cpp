@@ -116,6 +116,18 @@ void Logger::initLogFile()
 {
 	QString logPath = VeyonCore::filesystem().expandPath(VeyonCore::config().logFileDirectory());
 
+#ifdef Q_OS_MACOS
+	// /var, /tmp and /etc are system-provided symlinks into /private on macOS
+	for (const auto& systemLink : {QStringLiteral("/var"), QStringLiteral("/tmp"), QStringLiteral("/etc")})
+	{
+		if (logPath == systemLink || logPath.startsWith(systemLink + QLatin1Char('/')))
+		{
+			logPath.prepend(QStringLiteral("/private"));
+			break;
+		}
+	}
+#endif
+
 	QFileInfo logDirInfo(logPath);
 
 	if (logDirInfo.isSymLink())

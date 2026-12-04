@@ -4,3 +4,8 @@ svg
 Makefile
 plugins/addons
 plugins/extra
+
+# macOS port: local build output
+/build/
+/dist/
+/build.log
