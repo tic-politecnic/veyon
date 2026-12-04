@@ -11,6 +11,8 @@ build_veyon_plugin(macos-platform
 	MacOSFilesystemFunctions.h
 	MacOSInputDeviceFunctions.cpp
 	MacOSInputDeviceFunctions.h
+	MacOSKeyboardLayout.cpp
+	MacOSKeyboardLayout.h
 	MacOSNetworkFunctions.cpp
 	MacOSNetworkFunctions.h
 	MacOSServiceFunctions.cpp
@@ -21,4 +23,7 @@ build_veyon_plugin(macos-platform
 	MacOSUserFunctions.h
 )
 
-target_link_libraries(macos-platform PRIVATE Qt${QT_MAJOR_VERSION}::Network)
+# Carbon headers must not be mixed with other sources (macro clashes)
+set_source_files_properties(MacOSKeyboardLayout.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
+
+target_link_libraries(macos-platform PRIVATE Qt${QT_MAJOR_VERSION}::Network "-framework Carbon")

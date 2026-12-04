@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <QFileInfo>
+#include <QLocale>
 #include <QProcess>
 #include <QScreen>
 #include <QSocketNotifier>
@@ -13,6 +14,7 @@
 #include <unistd.h>
 
 #include "MacOSCoreFunctions.h"
+#include "MacOSKeyboardLayout.h"
 #include "MacOSUserFunctions.h"
 #include "StandardInputReader.h"
 
@@ -151,10 +153,27 @@ bool MacOSCoreFunctions::runProgramAsAdmin(const QString& program, const QString
 		quotedCommandLine.append(shellQuote(parameter));
 	}
 
-	// start the program in background so that "do shell script" returns immediately
-	const auto shellCommand = QStringLiteral("nohup %1 >/dev/null 2>&1 &").arg(quotedCommandLine.join(QLatin1Char(' ')));
+	// the elevated process runs with root's preferences, so pass the user's languages and
+	// locale as argument domain settings - otherwise the UI would always be in English
+	const auto systemLocale = QLocale::system(); // Flawfinder: ignore
+	quotedCommandLine.append(QStringLiteral("-AppleLanguages"));
+	quotedCommandLine.append(shellQuote(QStringLiteral("(%1)").arg(systemLocale.uiLanguages().join(QStringLiteral(", ")))));
+	quotedCommandLine.append(QStringLiteral("-AppleLocale"));
+	quotedCommandLine.append(shellQuote(systemLocale.name()));
 
-	auto escapedShellCommand = shellCommand;
+	// same for the keyboard layout, which is applied by MacOSPlatformPlugin in the elevated process
+	const auto keyboardLayout = MacOSKeyboardLayout::currentLayoutId();
+	if (keyboardLayout.isEmpty() == false)
+	{
+		quotedCommandLine.append(QString::fromLatin1(MacOSKeyboardLayout::CommandLineOption));
+		quotedCommandLine.append(shellQuote(keyboardLayout));
+	}
+
+	// "do shell script" returns when the elevated program has finished - running it in
+	// background instead doesn't work as the process gets terminated together with the script
+	const QString shellCommand = quotedCommandLine.join(QLatin1Char(' ')) + QStringLiteral(" >/dev/null 2>&1");
+
+	QString escapedShellCommand = shellCommand;
 	escapedShellCommand.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
 	escapedShellCommand.replace(QLatin1Char('"'), QStringLiteral("\\\""));
 
