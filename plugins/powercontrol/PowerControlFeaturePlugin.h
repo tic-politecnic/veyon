@@ -5,18 +5,23 @@
 
 #include "CommandLineIO.h"
 #include "CommandLinePluginInterface.h"
+#include "ConfigurationPagePluginInterface.h"
 #include "Feature.h"
 #include "FeatureProviderInterface.h"
+#include "PowerControlConfiguration.h"
+
+class QHostAddress;
 
 class PowerControlFeaturePlugin : public QObject,
 								  PluginInterface,
 								  CommandLineIO,
 								  CommandLinePluginInterface,
-								  FeatureProviderInterface
+								  FeatureProviderInterface,
+								  ConfigurationPagePluginInterface
 {
 	Q_OBJECT
 	Q_PLUGIN_METADATA(IID "io.veyon.Veyon.Plugins.PowerControl")
-	Q_INTERFACES(PluginInterface CommandLinePluginInterface FeatureProviderInterface)
+	Q_INTERFACES(PluginInterface CommandLinePluginInterface FeatureProviderInterface ConfigurationPagePluginInterface)
 public:
 	enum class Argument {
 		ShutdownTimeout
@@ -83,6 +88,8 @@ public:
 
 	bool handleFeatureMessage(VeyonWorkerInterface& worker, const FeatureMessage& message) override;
 
+	ConfigurationPage* createConfigurationPage() override;
+
 public Q_SLOTS:
 	CommandLinePluginInterface::RunResult handle_help(const QStringList& arguments);
 	CommandLinePluginInterface::RunResult handle_on(const QStringList& arguments);
@@ -92,10 +99,14 @@ protected:
 
 private:
 	bool confirmFeatureExecution(const Feature& feature, bool all, QWidget* parent);
+	static bool broadcastWOLPacket(QString macAddress, const QHostAddress& relayAddress);
 	static bool broadcastWOLPacket(QString macAddress);
+	QHostAddress wakeOnLanRelayAddress(const QHostAddress& hostAddress) const;
 
 	void confirmShutdown();
 	void displayShutdownTimeout(int shutdownTimeout);
+
+	PowerControlConfiguration m_configuration;
 
 	QMap<QString, QString> m_commands;
 
