@@ -21,7 +21,7 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 	QWidget(parent)
 {
 	setAttribute(Qt::WA_DeleteOnClose);
-	setWindowTitle(tr("Cluster SSH – %1 computers").arg(hosts.size()));
+	setWindowTitle(tr("Cluster SSH – %n computer(s)", "", static_cast<int>(hosts.size())));
 
 	// input field for all terminals
 	m_inputBox = new ClusterSshInputBox(this);

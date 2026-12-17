@@ -65,6 +65,8 @@ public:
 private:
 	static constexpr int DefaultSshPort = 22;
 
+	// has to be initialized before the features, which already use translated strings
+	[[maybe_unused]] const bool m_translationsLoaded;
 	const Feature m_clusterSshFeature;
 	const FeatureList m_features;
 

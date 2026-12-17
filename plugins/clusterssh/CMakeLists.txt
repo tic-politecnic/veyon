@@ -115,3 +115,9 @@ target_link_libraries(clusterssh PRIVATE veyon-qtermwidget)
 # the plugin has no .ui files of its own - without this, AUTOUIC would also generate
 # qtermwidget's ui_SearchBar.h (found via its headers), clashing with veyon-qtermwidget
 set_target_properties(clusterssh PROPERTIES AUTOUIC OFF)
+
+# own translations (clusterssh_<locale>.qm next to Veyon's translations, loaded by the plugin)
+include(CreateTranslations)
+file(GLOB clusterssh_translations ${CMAKE_CURRENT_SOURCE_DIR}/clusterssh_*.ts)
+file(GLOB clusterssh_translation_sources ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
+create_translations(clusterssh "${clusterssh_translations}" "${clusterssh_translation_sources}")

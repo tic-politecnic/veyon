@@ -13,11 +13,13 @@
 #include "ClusterSshFeaturePlugin.h"
 #include "ClusterSshWindow.h"
 #include "ComputerControlInterface.h"
+#include "TranslationLoader.h"
 #include "VeyonMasterInterface.h"
 
 
 ClusterSshFeaturePlugin::ClusterSshFeaturePlugin(QObject* parent) :
 	QObject(parent),
+	m_translationsLoaded(TranslationLoader::load(QStringLiteral("clusterssh"))),
 	m_clusterSshFeature(QStringLiteral("ClusterSsh"),
 						Feature::Flag::Action | Feature::Flag::Master,
 						Feature::Uid("2f97d62a-0649-4c3f-8095-2e213fb06245"),
