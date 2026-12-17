@@ -63,6 +63,12 @@ make_app()
 	cp "$QCA_OSSL" "$contents/PlugIns/crypto/"
 
 	cp "$STAGE_DIR"/share/veyon/translations/*.qm "$contents/Resources/translations/"
+
+	# keyboard layouts and colour schemes of the Cluster SSH terminals (qtermwidget looks
+	# for them in Contents/Resources inside an app bundle)
+	if [ -d "$STAGE_DIR/share/veyon/qtermwidget" ]; then
+		cp -R "$STAGE_DIR/share/veyon/qtermwidget/kb-layouts" "$STAGE_DIR/share/veyon/qtermwidget/color-schemes" "$contents/Resources/"
+	fi
 	cp "$SRC_DIR/macos/$icon" "$contents/Resources/"
 
 	cat > "$contents/Info.plist" <<PLIST
@@ -188,7 +194,8 @@ PLIST
 
 mkdir -p "$OUT_DIR"
 
-make_app "Veyon Master" veyon-master io.veyon.master veyon-master.icns
+# veyon-cli is also needed by Veyon Master for saving MAC addresses (Cluster SSH plugin)
+make_app "Veyon Master" veyon-master io.veyon.master veyon-master.icns veyon-cli
 make_app "Veyon Configurator" veyon-configurator io.veyon.configurator veyon-configurator.icns veyon-cli
 
 echo "==> Done: $OUT_DIR"
