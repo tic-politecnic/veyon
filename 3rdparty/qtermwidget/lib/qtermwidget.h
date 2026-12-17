@@ -319,6 +319,18 @@ signals:
      */
     void receivedData(const QString &text);
 
+    /**
+     * Emitted for OSC sequences ("ESC ] attribute ; value BEL") which the terminal
+     * doesn't handle itself, e.g. for shell integration (Veyon addition).
+     */
+    void sessionAttributeReceived(int attribute, const QString& value);
+
+    /**
+     * Emitted when the shell program has exited - unlike finished() also with
+     * auto-close disabled (Veyon addition).
+     */
+    void shellProcessFinished();
+
 public slots:
     // Copy selection to clipboard
     void copyClipboard();

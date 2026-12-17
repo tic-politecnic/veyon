@@ -17,9 +17,13 @@ public:
 
 Q_SIGNALS:
 	void keyPressed(QKeyEvent* event);
+	void pasteRequested();
 
 protected:
 	bool event(QEvent* event) override;
 	void keyPressEvent(QKeyEvent* event) override;
 	void inputMethodEvent(QInputMethodEvent* event) override;
+
+private:
+	static bool isPasteKey(const QKeyEvent* event);
 };

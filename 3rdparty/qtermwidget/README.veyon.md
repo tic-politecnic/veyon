@@ -19,3 +19,10 @@ Licenses: see `LICENSE`, `LICENSE.LGPL2+` and `LICENSE.BSD-3-clause`.
 - `lib/qtermwidget.h`: no `Q_PLUGIN_METADATA` when built as static library
   (`QTERMWIDGET_STATIC_DEFINE`), otherwise it clashes with the plugin metadata of
   the Veyon plugin which links it.
+- `lib/qtermwidget.h`, `lib/qtermwidget.cpp`: new signal `sessionAttributeReceived()` for
+  OSC sequences with attribute numbers above 30, which the terminal ignores otherwise.
+  Used by the Cluster SSH plugin to learn the exit status of each command.
+- `lib/Session.h`, `lib/Session.cpp`, `lib/qtermwidget.h`, `lib/qtermwidget.cpp`: new
+  signals `Session::processFinished()` / `QTermWidget::shellProcessFinished()`, emitted
+  whenever the shell program exits. `finished()` isn't emitted with auto-close disabled,
+  which the Cluster SSH plugin needs to keep the output of closed connections visible.

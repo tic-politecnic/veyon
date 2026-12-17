@@ -63,6 +63,8 @@ public:
 					  const ComputerControlInterfaceList& computerControlInterfaces) override;
 
 private:
+	static constexpr int DefaultSshPort = 22;
+
 	const Feature m_clusterSshFeature;
 	const FeatureList m_features;
 

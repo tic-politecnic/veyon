@@ -5,6 +5,7 @@
 
 #include <QWidget>
 
+class QCloseEvent;
 class QKeyEvent;
 class ClusterSshInputBox;
 class ClusterSshTerminal;
@@ -22,11 +23,21 @@ public:
 		QString hostName;
 	};
 
-	ClusterSshWindow(const QList<Host>& hosts, const QString& userName, QWidget* parent = nullptr);
-	~ClusterSshWindow() override = default;
+	ClusterSshWindow(const QList<Host>& hosts, const QString& userName, int port, QWidget* parent = nullptr);
+	~ClusterSshWindow() override;
+
+protected:
+	void closeEvent(QCloseEvent* event) override;
 
 private:
+	// maximum time to wait for the ssh processes to finish when closing the window
+	static constexpr int CloseTimeout = 3000;
+
+	bool hasConnectedTerminals() const;
+	void closeWhenDisconnected();
+
 	void sendKeyEventToAll(QKeyEvent* event);
+	void pasteToAll();
 	ClusterSshTerminal* focusedTerminal() const;
 	void setAllIncluded(bool included);
 	void toggleMaximized(ClusterSshTerminal* terminal);
@@ -35,4 +46,6 @@ private:
 	QList<ClusterSshTerminal*> m_terminals;
 	ClusterSshTerminal* m_lastFocusedTerminal{nullptr};
 	ClusterSshTerminal* m_maximizedTerminal{nullptr};
+	bool m_closing{false};
+	bool m_readyToClose{false};
 };

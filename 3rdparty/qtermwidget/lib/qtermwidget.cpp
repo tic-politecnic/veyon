@@ -369,6 +369,14 @@ void QTermWidget::init(int startnow)
             this, SIGNAL(termLostFocus()));
     connect(m_impl->m_terminalDisplay, &TerminalDisplay::keyPressedSignal, this,
             [this] (QKeyEvent* e, bool) { Q_EMIT termKeyPressed(e); });
+    // Veyon addition: forward OSC sequences the terminal doesn't use itself (title,
+    // working directory, colours, hyperlinks are handled internally)
+    connect(m_impl->m_session->emulation(), &Emulation::titleChanged, this,
+            [this] (int attribute, const QString& value) {
+                if (attribute > 30) {
+                    Q_EMIT sessionAttributeReceived(attribute, value);
+                }
+            });
 //    m_impl->m_terminalDisplay->setSize(80, 40);
 
     QFont font = QApplication::font();
@@ -385,6 +393,8 @@ void QTermWidget::init(int startnow)
 
     connect(m_impl->m_session, SIGNAL(resizeRequest(QSize)), this, SLOT(setSize(QSize)));
     connect(m_impl->m_session, SIGNAL(finished()), this, SLOT(sessionFinished()));
+    // Veyon addition
+    connect(m_impl->m_session, &Session::processFinished, this, &QTermWidget::shellProcessFinished);
     connect(m_impl->m_session, &Session::titleChanged, this, &QTermWidget::titleChanged);
     connect(m_impl->m_session, &Session::currentDirectoryChanged, this, &QTermWidget::currentDirectoryChanged);
     connect(m_impl->m_session, &Session::cursorChanged, this, &QTermWidget::cursorChanged);

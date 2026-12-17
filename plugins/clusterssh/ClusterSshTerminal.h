@@ -18,7 +18,7 @@ class ClusterSshTerminal : public QFrame
 	Q_OBJECT
 public:
 	ClusterSshTerminal(const QString& displayName, const QString& hostName, const QString& userName,
-					   QWidget* parent = nullptr);
+					   int port, QWidget* parent = nullptr);
 	~ClusterSshTerminal() override = default;
 
 	QTermWidget* terminal() const
@@ -27,6 +27,12 @@ public:
 	}
 
 	void connectToHost();
+	void terminateConnection();
+
+	bool isConnected() const
+	{
+		return m_connected;
+	}
 
 	bool isIncluded() const;
 	void setIncluded(bool included);
@@ -45,17 +51,25 @@ public:
 Q_SIGNALS:
 	void focusReceived(ClusterSshTerminal* terminal);
 	void maximizeToggled(ClusterSshTerminal* terminal);
+	void connectionClosed();
 
 protected:
 	bool eventFilter(QObject* object, QEvent* event) override;
 
 private:
+	// OSC attribute used by the remote shell to report the exit status of each command
+	static constexpr int ExitStatusAttribute = 6731;
+
+	static QString remoteShellCommand();
+
+	void handleSessionAttribute(int attribute, const QString& value);
 	void updateHeader();
 	void updateFrame();
 
 	const QString m_displayName;
 	const QString m_hostName;
 	const QString m_userName;
+	const int m_port;
 
 	QWidget* m_header{nullptr};
 	QCheckBox* m_includeCheckBox{nullptr};
@@ -65,4 +79,5 @@ private:
 	bool m_connected{false};
 	bool m_hasFocus{false};
 	bool m_maximized{false};
+	int m_lastExitStatus{0};
 };

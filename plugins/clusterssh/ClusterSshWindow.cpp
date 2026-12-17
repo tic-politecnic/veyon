@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <QAction>
+#include <QCloseEvent>
+#include <QDebug>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QtMath>
 
@@ -14,7 +17,7 @@
 #include "ClusterSshWindow.h"
 
 
-ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& userName, QWidget* parent) :
+ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& userName, int port, QWidget* parent) :
 	QWidget(parent)
 {
 	setAttribute(Qt::WA_DeleteOnClose);
@@ -23,6 +26,7 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 	// input field for all terminals
 	m_inputBox = new ClusterSshInputBox(this);
 	connect(m_inputBox, &ClusterSshInputBox::keyPressed, this, &ClusterSshWindow::sendKeyEventToAll);
+	connect(m_inputBox, &ClusterSshInputBox::pasteRequested, this, &ClusterSshWindow::pasteToAll);
 
 	auto checkAllButton = new QPushButton(tr("Check all"), this);
 	auto uncheckAllButton = new QPushButton(tr("Uncheck all"), this);
@@ -45,7 +49,7 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 
 	for (int i = 0; i < hosts.size(); ++i)
 	{
-		auto terminal = new ClusterSshTerminal(hosts[i].displayName, hosts[i].hostName, userName, this);
+		auto terminal = new ClusterSshTerminal(hosts[i].displayName, hosts[i].hostName, userName, port, this);
 		gridLayout->addWidget(terminal, i / columns, i % columns);
 		m_terminals.append(terminal);
 
@@ -84,13 +88,7 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 	connect(pasteAction, &QAction::triggered, this, [this]() {
 		if (m_inputBox->hasFocus())
 		{
-			for (auto terminal : std::as_const(m_terminals))
-			{
-				if (terminal->isIncluded())
-				{
-					terminal->pasteClipboard();
-				}
-			}
+			pasteToAll();
 		}
 		else if (auto terminal = focusedTerminal())
 		{
@@ -111,6 +109,81 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 
 
 
+ClusterSshWindow::~ClusterSshWindow()
+{
+	// fallback if the window gets destroyed without being closed first (e.g. when quitting
+	// Veyon Master) - see closeEvent()
+	for (auto terminal : std::as_const(m_terminals))
+	{
+		terminal->terminateConnection();
+	}
+}
+
+
+
+void ClusterSshWindow::closeEvent(QCloseEvent* event)
+{
+	// When a terminal gets destroyed while its ssh process is still running, qtermwidget
+	// sends SIGHUP and blocks up to 1-2 s per terminal, one terminal after the other.
+	// Therefore hide the window, terminate all ssh processes at once and only close the
+	// window for real once all of them have finished (or after a timeout).
+	if (m_readyToClose || hasConnectedTerminals() == false)
+	{
+		event->accept();
+		return;
+	}
+
+	event->ignore();
+
+	if (m_closing)
+	{
+		return;
+	}
+
+	m_closing = true;
+	hide();
+
+	for (auto terminal : std::as_const(m_terminals))
+	{
+		connect(terminal, &ClusterSshTerminal::connectionClosed, this, &ClusterSshWindow::closeWhenDisconnected);
+		terminal->terminateConnection();
+	}
+
+	QTimer::singleShot(CloseTimeout, this, [this]() {
+		qWarning() << "ClusterSshWindow: not all ssh processes finished in time";
+		m_readyToClose = true;
+		close();
+	});
+}
+
+
+
+bool ClusterSshWindow::hasConnectedTerminals() const
+{
+	for (auto terminal : std::as_const(m_terminals))
+	{
+		if (terminal->isConnected())
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+
+void ClusterSshWindow::closeWhenDisconnected()
+{
+	if (hasConnectedTerminals() == false)
+	{
+		m_readyToClose = true;
+		close();
+	}
+}
+
+
+
 void ClusterSshWindow::sendKeyEventToAll(QKeyEvent* event)
 {
 	for (auto terminal : std::as_const(m_terminals))
@@ -118,6 +191,19 @@ void ClusterSshWindow::sendKeyEventToAll(QKeyEvent* event)
 		if (terminal->isIncluded())
 		{
 			terminal->sendKeyEvent(event);
+		}
+	}
+}
+
+
+
+void ClusterSshWindow::pasteToAll()
+{
+	for (auto terminal : std::as_const(m_terminals))
+	{
+		if (terminal->isIncluded())
+		{
+			terminal->pasteClipboard();
 		}
 	}
 }

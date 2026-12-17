@@ -25,8 +25,7 @@ bool ClusterSshInputBox::event(QEvent* event)
 		// all keys belong to the terminals except for the shortcuts of the window
 		// (e.g. paste) and of the application
 		auto keyEvent = static_cast<QKeyEvent*>(event);
-		if (keyEvent->matches(QKeySequence::Paste) == false &&
-			keyEvent->matches(QKeySequence::Copy) == false &&
+		if (keyEvent->matches(QKeySequence::Copy) == false &&
 			keyEvent->matches(QKeySequence::Quit) == false &&
 			keyEvent->matches(QKeySequence::Close) == false)
 		{
@@ -50,9 +49,30 @@ bool ClusterSshInputBox::event(QEvent* event)
 
 
 
+bool ClusterSshInputBox::isPasteKey(const QKeyEvent* event)
+{
+#ifdef Q_OS_MACOS
+	return event->matches(QKeySequence::Paste);
+#else
+	// Ctrl+V is a terminal key (literal next), so use Ctrl+Shift+V like terminal emulators
+	return event->key() == Qt::Key_V && event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier);
+#endif
+}
+
+
+
 void ClusterSshInputBox::keyPressEvent(QKeyEvent* event)
 {
-	Q_EMIT keyPressed(event);
+	// QLineEdit claims the paste shortcut for itself, so handle it here instead of
+	// sending the key to the terminals
+	if (isPasteKey(event))
+	{
+		Q_EMIT pasteRequested();
+	}
+	else
+	{
+		Q_EMIT keyPressed(event);
+	}
 	event->accept();
 }
 

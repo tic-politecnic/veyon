@@ -660,6 +660,9 @@ void Session::done(int exitCode, QProcess::ExitStatus exitStatus)
     //  there'd be a subsequent signal that leads us into a coredump
     disconnect( _shellProcess,SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(done(int,QProcess::ExitStatus)) );
 
+    // Veyon addition
+    emit processFinished();
+
     if (!_autoClose) {
         _userTitle = QString::fromLatin1("This session is done. Finished");
         emit titleChanged();

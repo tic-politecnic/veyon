@@ -1,9 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Jaume Ferrando
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include <QInputDialog>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QSettings>
+#include <QSpinBox>
 
 #include "ClusterSshFeaturePlugin.h"
 #include "ClusterSshWindow.h"
@@ -72,19 +77,36 @@ bool ClusterSshFeaturePlugin::startFeature(VeyonMasterInterface& master, const F
 		return false;
 	}
 
-	// TODO: move to a configuration page (phase 5)
+	// connection settings, remembered for the next time (the user name is empty the first time)
 	QSettings settings;
-	bool ok = false;
-	const auto userName = QInputDialog::getText(master.mainWindow(), m_clusterSshFeature.displayName(),
-												tr("SSH user name:"), QLineEdit::Normal,
-												// last used user name, empty the first time
-												settings.value(QStringLiteral("ClusterSsh/UserName")).toString(),
-												&ok);
-	if (ok == false || userName.trimmed().isEmpty())
+
+	QDialog dialog(master.mainWindow());
+	dialog.setWindowTitle(m_clusterSshFeature.displayName());
+
+	auto userNameEdit = new QLineEdit(settings.value(QStringLiteral("ClusterSsh/UserName")).toString(), &dialog);
+	auto portSpinBox = new QSpinBox(&dialog);
+	portSpinBox->setRange(1, 65535);
+	portSpinBox->setValue(settings.value(QStringLiteral("ClusterSsh/Port"), DefaultSshPort).toInt());
+
+	auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+	auto layout = new QFormLayout(&dialog);
+	layout->addRow(new QLabel(tr("SSH terminals for %n computer(s).", "", static_cast<int>(computers.size())), &dialog));
+	layout->addRow(tr("SSH user name:"), userNameEdit);
+	layout->addRow(tr("SSH port:"), portSpinBox);
+	layout->addRow(buttonBox);
+
+	if (dialog.exec() != QDialog::Accepted || userNameEdit->text().trimmed().isEmpty())
 	{
 		return false;
 	}
-	settings.setValue(QStringLiteral("ClusterSsh/UserName"), userName.trimmed());
+
+	const auto userName = userNameEdit->text().trimmed();
+	const auto port = portSpinBox->value();
+	settings.setValue(QStringLiteral("ClusterSsh/UserName"), userName);
+	settings.setValue(QStringLiteral("ClusterSsh/Port"), port);
 
 	QList<ClusterSshWindow::Host> hosts;
 	hosts.reserve(computers.size());
@@ -94,7 +116,7 @@ bool ClusterSshFeaturePlugin::startFeature(VeyonMasterInterface& master, const F
 		hosts.append({computer.displayName(), computer.hostName()});
 	}
 
-	auto window = new ClusterSshWindow(hosts, userName.trimmed());
+	auto window = new ClusterSshWindow(hosts, userName, port);
 	m_windows.append(window);
 	window->show();
 

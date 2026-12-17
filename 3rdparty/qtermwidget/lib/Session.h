@@ -428,6 +428,12 @@ signals:
     void finished();
 
     /**
+     * Emitted whenever the terminal process has exited, regardless of the
+     * auto-close setting (Veyon addition).
+     */
+    void processFinished();
+
+    /**
      * Emitted when output is received from the terminal process.
      */
     void receivedData( const QString & text );
