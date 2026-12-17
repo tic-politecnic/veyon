@@ -101,6 +101,8 @@ build_veyon_plugin(clusterssh
 	SOURCES
 	ClusterSshFeaturePlugin.cpp
 	ClusterSshFeaturePlugin.h
+	ClusterSshInputBox.cpp
+	ClusterSshInputBox.h
 	ClusterSshTerminal.cpp
 	ClusterSshTerminal.h
 	QTermWidgetWrapper.h

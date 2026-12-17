@@ -5,10 +5,14 @@
 
 #include <QFrame>
 
+class QCheckBox;
+class QKeyEvent;
 class QLabel;
 class QTermWidget;
+class QToolButton;
 
-// One tile of the Cluster SSH window: a header with the computer name and an SSH terminal
+// One tile of the Cluster SSH window: a header with the computer name, a checkbox for
+// including the terminal in the common input, a maximize button and an SSH terminal
 class ClusterSshTerminal : public QFrame
 {
 	Q_OBJECT
@@ -24,15 +28,41 @@ public:
 
 	void connectToHost();
 
+	bool isIncluded() const;
+	void setIncluded(bool included);
+
+	bool hasTerminalFocus() const
+	{
+		return m_hasFocus;
+	}
+
+	void setMaximized(bool maximized);
+
+	void sendKeyEvent(QKeyEvent* event);
+	void pasteClipboard();
+	void copyClipboard();
+
+Q_SIGNALS:
+	void focusReceived(ClusterSshTerminal* terminal);
+	void maximizeToggled(ClusterSshTerminal* terminal);
+
+protected:
+	bool eventFilter(QObject* object, QEvent* event) override;
+
 private:
 	void updateHeader();
-	void setActive(bool active);
+	void updateFrame();
 
 	const QString m_displayName;
 	const QString m_hostName;
 	const QString m_userName;
 
-	QLabel* m_header{nullptr};
+	QWidget* m_header{nullptr};
+	QCheckBox* m_includeCheckBox{nullptr};
+	QLabel* m_stateLabel{nullptr};
+	QToolButton* m_maximizeButton{nullptr};
 	QTermWidget* m_terminal{nullptr};
 	bool m_connected{false};
+	bool m_hasFocus{false};
+	bool m_maximized{false};
 };
