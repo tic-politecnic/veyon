@@ -63,6 +63,12 @@ make_app()
 	cp "$QCA_OSSL" "$contents/PlugIns/crypto/"
 
 	cp "$STAGE_DIR"/share/veyon/translations/*.qm "$contents/Resources/translations/"
+
+	# keyboard layouts and colour schemes of the Cluster SSH terminals (qtermwidget looks
+	# for them in Contents/Resources inside an app bundle)
+	if [ -d "$STAGE_DIR/share/veyon/qtermwidget" ]; then
+		cp -R "$STAGE_DIR/share/veyon/qtermwidget/kb-layouts" "$STAGE_DIR/share/veyon/qtermwidget/color-schemes" "$contents/Resources/"
+	fi
 	cp "$SRC_DIR/macos/$icon" "$contents/Resources/"
 
 	cat > "$contents/Info.plist" <<PLIST

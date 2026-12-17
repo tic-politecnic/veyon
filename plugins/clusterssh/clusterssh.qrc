@@ -1,0 +1,5 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/clusterssh">
+	<file>terminal.png</file>
+</qresource>
+</RCC>
