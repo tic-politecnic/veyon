@@ -103,6 +103,8 @@ build_veyon_plugin(clusterssh
 	ClusterSshFeaturePlugin.h
 	ClusterSshInputBox.cpp
 	ClusterSshInputBox.h
+	ClusterSshMacAddressDialog.cpp
+	ClusterSshMacAddressDialog.h
 	ClusterSshTerminal.cpp
 	ClusterSshTerminal.h
 	QTermWidgetWrapper.h

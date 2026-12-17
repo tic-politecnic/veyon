@@ -231,19 +231,34 @@ void ClusterSshTerminal::copyClipboard()
 QString ClusterSshTerminal::remoteShellCommand()
 {
 	// Start an interactive bash on the remote computer which reports the exit status of each
-	// command via an (invisible) OSC sequence. The additional setting is appended to the
-	// user's ~/.bashrc on the fly, so nothing gets stored on the remote computer.
-	const auto exitStatusReporter = QStringLiteral(
+	// command via an (invisible) OSC sequence. Once after logging in, it also reports the MAC
+	// address of the network interface which has the IP address the SSH connection has been
+	// established to (third field of $SSH_CONNECTION). The additional settings are appended
+	// to the user's ~/.bashrc on the fly, so nothing gets stored on the remote computer.
+	// Note: the code must not contain single quotes.
+	const auto shellIntegration = QStringLiteral(
 		"__veyon_exit_status() { printf \"\\033]%1;%s\\007\" \"$?\"; }; "
-		"PROMPT_COMMAND=\"__veyon_exit_status${PROMPT_COMMAND:+;$PROMPT_COMMAND}\"").arg(ExitStatusAttribute);
+		"PROMPT_COMMAND=\"__veyon_exit_status${PROMPT_COMMAND:+;$PROMPT_COMMAND}\"; "
+		"__veyon_mac_address() { local c=($SSH_CONNECTION); local n; "
+		"for n in /sys/class/net/*; do "
+		"if ip -o addr show dev \"${n##*/}\" 2>/dev/null | grep -qF \" ${c[2]}/\"; then "
+		"printf \"\\033]%2;%s\\007\" \"$(cat \"$n/address\")\"; return; fi; "
+		"done; }; "
+		"__veyon_mac_address").arg(ExitStatusAttribute).arg(MacAddressAttribute);
 
-	return QStringLiteral("exec bash --rcfile <(cat ~/.bashrc 2>/dev/null; echo '%1')").arg(exitStatusReporter);
+	return QStringLiteral("exec bash --rcfile <(cat ~/.bashrc 2>/dev/null; echo '%1')").arg(shellIntegration);
 }
 
 
 
 void ClusterSshTerminal::handleSessionAttribute(int attribute, const QString& value)
 {
+	if (attribute == MacAddressAttribute)
+	{
+		m_detectedMacAddress = value.trimmed().toLower();
+		return;
+	}
+
 	if (attribute != ExitStatusAttribute)
 	{
 		return;

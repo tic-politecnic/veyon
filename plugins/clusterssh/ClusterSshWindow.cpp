@@ -13,12 +13,14 @@
 #include <QtMath>
 
 #include "ClusterSshInputBox.h"
+#include "ClusterSshMacAddressDialog.h"
 #include "ClusterSshTerminal.h"
 #include "ClusterSshWindow.h"
 
 
 ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& userName, int port, QWidget* parent) :
-	QWidget(parent)
+	QWidget(parent),
+	m_hosts(hosts)
 {
 	setAttribute(Qt::WA_DeleteOnClose);
 	setWindowTitle(tr("Cluster SSH – %n computer(s)", "", static_cast<int>(hosts.size())));
@@ -35,11 +37,19 @@ ClusterSshWindow::ClusterSshWindow(const QList<Host>& hosts, const QString& user
 	connect(checkAllButton, &QPushButton::clicked, this, [this]() { setAllIncluded(true); });
 	connect(uncheckAllButton, &QPushButton::clicked, this, [this]() { setAllIncluded(false); });
 
+	auto macAddressesButton = new QPushButton(tr("Update MAC addresses…"), this);
+	macAddressesButton->setFocusPolicy(Qt::NoFocus);
+	macAddressesButton->setToolTip(tr("Compare the MAC addresses reported by the computers with the ones in the "
+									  "configuration and save new or changed ones"));
+	connect(macAddressesButton, &QPushButton::clicked, this, &ClusterSshWindow::updateMacAddresses);
+
 	auto toolBarLayout = new QHBoxLayout;
 	toolBarLayout->addWidget(m_inputBox, 1);
 	toolBarLayout->addSpacing(12);
 	toolBarLayout->addWidget(checkAllButton);
 	toolBarLayout->addWidget(uncheckAllButton);
+	toolBarLayout->addSpacing(12);
+	toolBarLayout->addWidget(macAddressesButton);
 
 	// terminals: same order as in Veyon Master, as square as possible
 	const auto columns = qMax(1, qCeil(qSqrt(hosts.size())));
@@ -231,6 +241,24 @@ void ClusterSshWindow::setAllIncluded(bool included)
 	{
 		terminal->setIncluded(included);
 	}
+}
+
+
+
+void ClusterSshWindow::updateMacAddresses()
+{
+	// terminals have been created in the same order as the hosts
+	QList<ClusterSshMacAddressDialog::Entry> entries;
+	entries.reserve(m_hosts.size());
+	for (int i = 0; i < m_hosts.size() && i < m_terminals.size(); ++i)
+	{
+		const auto& host = m_hosts[i];
+		entries.append({host.networkObjectUid, host.displayName, host.hostName, host.macAddress,
+						m_terminals[i]->detectedMacAddress()});
+	}
+
+	ClusterSshMacAddressDialog dialog(entries, this);
+	dialog.exec();
 }
 
 

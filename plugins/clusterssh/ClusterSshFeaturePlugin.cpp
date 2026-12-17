@@ -115,7 +115,7 @@ bool ClusterSshFeaturePlugin::startFeature(VeyonMasterInterface& master, const F
 	for (const auto& computerControlInterface : std::as_const(computers))
 	{
 		const auto& computer = computerControlInterface->computer();
-		hosts.append({computer.displayName(), computer.hostName()});
+		hosts.append({computer.displayName(), computer.hostName(), computer.networkObjectUid(), computer.macAddress()});
 	}
 
 	auto window = new ClusterSshWindow(hosts, userName, port);

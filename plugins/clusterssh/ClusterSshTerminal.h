@@ -36,6 +36,23 @@ public:
 		return m_connected;
 	}
 
+	const QString& displayName() const
+	{
+		return m_displayName;
+	}
+
+	const QString& hostName() const
+	{
+		return m_hostName;
+	}
+
+	// MAC address of the network interface the SSH connection has been established through,
+	// as reported by the remote computer (empty if not logged in yet)
+	const QString& detectedMacAddress() const
+	{
+		return m_detectedMacAddress;
+	}
+
 	bool isIncluded() const;
 	void setIncluded(bool included);
 
@@ -61,6 +78,8 @@ protected:
 private:
 	// OSC attribute used by the remote shell to report the exit status of each command
 	static constexpr int ExitStatusAttribute = 6731;
+	// OSC attribute used by the remote shell to report the MAC address once after logging in
+	static constexpr int MacAddressAttribute = 6732;
 
 	static constexpr int StandardSshPort = 22;
 
@@ -86,6 +105,7 @@ private:
 	QPushButton* m_actionButton{nullptr};
 	QTermWidget* m_terminal{nullptr};
 	QString m_outputTail;
+	QString m_detectedMacAddress;
 	bool m_connected{false};
 	bool m_hostKeyChanged{false};
 	bool m_hasFocus{false};

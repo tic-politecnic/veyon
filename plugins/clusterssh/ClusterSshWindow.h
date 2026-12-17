@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QUuid>
 #include <QWidget>
 
 class QCloseEvent;
@@ -21,6 +22,8 @@ public:
 	{
 		QString displayName;
 		QString hostName;
+		QUuid networkObjectUid;
+		QString macAddress;
 	};
 
 	ClusterSshWindow(const QList<Host>& hosts, const QString& userName, int port, QWidget* parent = nullptr);
@@ -41,7 +44,9 @@ private:
 	ClusterSshTerminal* focusedTerminal() const;
 	void setAllIncluded(bool included);
 	void toggleMaximized(ClusterSshTerminal* terminal);
+	void updateMacAddresses();
 
+	const QList<Host> m_hosts;
 	ClusterSshInputBox* m_inputBox{nullptr};
 	QList<ClusterSshTerminal*> m_terminals;
 	ClusterSshTerminal* m_lastFocusedTerminal{nullptr};

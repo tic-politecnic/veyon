@@ -194,7 +194,8 @@ PLIST
 
 mkdir -p "$OUT_DIR"
 
-make_app "Veyon Master" veyon-master io.veyon.master veyon-master.icns
+# veyon-cli is also needed by Veyon Master for saving MAC addresses (Cluster SSH plugin)
+make_app "Veyon Master" veyon-master io.veyon.master veyon-master.icns veyon-cli
 make_app "Veyon Configurator" veyon-configurator io.veyon.configurator veyon-configurator.icns veyon-cli
 
 echo "==> Done: $OUT_DIR"

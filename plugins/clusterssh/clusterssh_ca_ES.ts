@@ -43,6 +43,72 @@
     </message>
 </context>
 <context>
+    <name>ClusterSshMacAddressDialog</name>
+    <message>
+        <source>Update MAC addresses</source>
+        <translation>Actualitza les adreces MAC</translation>
+    </message>
+    <message>
+        <source>MAC addresses reported by the computers you are logged in to. The checked entries are saved to the Veyon configuration, which requires administrator privileges.</source>
+        <translation>Adreces MAC que informen els ordinadors on heu iniciat sessió. Les entrades marcades es desen a la configuració del Veyon, cosa que requereix privilegis d&apos;administrador.</translation>
+    </message>
+    <message>
+        <source>Computer</source>
+        <translation>Ordinador</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adreça</translation>
+    </message>
+    <message>
+        <source>MAC address in configuration</source>
+        <translation>Adreça MAC a la configuració</translation>
+    </message>
+    <message>
+        <source>Detected MAC address</source>
+        <translation>Adreça MAC detectada</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Estat</translation>
+    </message>
+    <message>
+        <source>not detected (not logged in?)</source>
+        <translation>no detectada (no heu iniciat sessió?)</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>nova</translation>
+    </message>
+    <message>
+        <source>changed</source>
+        <translation>ha canviat</translation>
+    </message>
+    <message>
+        <source>unchanged</source>
+        <translation>sense canvis</translation>
+    </message>
+    <message>
+        <source>Some of the computers aren&apos;t part of the built-in directory (Locations &amp; computers), so their MAC addresses can&apos;t be saved here.</source>
+        <translation>Alguns dels ordinadors no formen part del directori integrat (Ubicacions i ordinadors), així que aquí no se&apos;n poden desar les adreces MAC.</translation>
+    </message>
+    <message>
+        <source>The program %1 required for saving the configuration was not found.</source>
+        <translation>No s&apos;ha trobat el programa %1, necessari per desar la configuració.</translation>
+    </message>
+    <message>
+        <source>The MAC addresses could not be saved.</source>
+        <translation>No s&apos;han pogut desar les adreces MAC.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n MAC address(es) saved. Restart Veyon Master if Wake-on-LAN still uses the old ones.</source>
+        <translation>
+            <numerusform>S&apos;ha desat %n adreça MAC. Reinicieu el Veyon Master si el Wake-on-LAN encara fa servir l&apos;anterior.</numerusform>
+            <numerusform>S&apos;han desat %n adreces MAC. Reinicieu el Veyon Master si el Wake-on-LAN encara fa servir les anteriors.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ClusterSshTerminal</name>
     <message>
         <source>Double-click to enlarge or shrink this terminal</source>
@@ -87,6 +153,14 @@
 </context>
 <context>
     <name>ClusterSshWindow</name>
+    <message>
+        <source>Update MAC addresses…</source>
+        <translation>Actualitza les adreces MAC…</translation>
+    </message>
+    <message>
+        <source>Compare the MAC addresses reported by the computers with the ones in the configuration and save new or changed ones</source>
+        <translation>Compara les adreces MAC que informen els ordinadors amb les de la configuració i desa les noves o les que han canviat</translation>
+    </message>
     <message numerus="yes">
         <source>Cluster SSH – %n computer(s)</source>
         <translation>
