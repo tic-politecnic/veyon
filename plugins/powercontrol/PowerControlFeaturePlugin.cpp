@@ -15,7 +15,9 @@
 #include "NetworkObjectDirectoryManager.h"
 #include "PlatformCoreFunctions.h"
 #include "PlatformUserFunctions.h"
+#include "PowerControlConfigurationPage.h"
 #include "PowerControlFeaturePlugin.h"
+#include "TranslationLoader.h"
 #include "PowerDownTimeInputDialog.h"
 #include "VeyonConfiguration.h"
 #include "VeyonMasterInterface.h"
@@ -24,6 +26,7 @@
 
 PowerControlFeaturePlugin::PowerControlFeaturePlugin(QObject* parent) :
 	QObject(parent),
+	m_configuration(&VeyonCore::config()),
 	m_commands({
 		{QStringLiteral("on"), tr("Power on a computer via Wake-on-LAN (WOL)")},
 	}),
@@ -73,6 +76,8 @@ PowerControlFeaturePlugin::PowerControlFeaturePlugin(QObject* parent) :
 	m_features({m_powerOnFeature, m_rebootFeature, m_powerDownFeature, m_powerDownNowFeature,
 				m_installUpdatesAndPowerDownFeature, m_powerDownConfirmedFeature, m_powerDownDelayedFeature})
 {
+	// translations of the Wake-on-LAN relay configuration (not part of Veyon's translations)
+	TranslationLoader::load(QStringLiteral("powercontrol"));
 }
 
 
@@ -111,17 +116,21 @@ bool PowerControlFeaturePlugin::controlFeature(Feature::Uid featureUid,
 	if (featureUid == m_powerOnFeature.uid())
 	{
 		QList<Computer> hosts;
+		QList<QHostAddress> relayAddresses;
 		hosts.reserve(computerControlInterfaces.size());
+		relayAddresses.reserve(computerControlInterfaces.size());
 		for (const auto& controlInterface : computerControlInterfaces)
 		{
 			hosts.append(controlInterface->computer());
+			relayAddresses.append(wakeOnLanRelayAddress(controlInterface->computer().hostAddress()));
 		}
 
-		(void)QtConcurrent::run([hosts]() {
+		(void)QtConcurrent::run([hosts, relayAddresses]() {
 			const auto directory = VeyonCore::networkObjectDirectoryManager().configuredDirectory();
 
-			for (const auto& host : hosts)
+			for (int i = 0; i < hosts.size(); ++i)
 			{
+				const auto& host = hosts[i];
 				auto macAddress = host.macAddress();
 				if (macAddress.isEmpty())
 				{
@@ -132,7 +141,7 @@ bool PowerControlFeaturePlugin::controlFeature(Feature::Uid featureUid,
 
 				if (macAddress.isEmpty() == false)
 				{
-					broadcastWOLPacket(macAddress);
+					broadcastWOLPacket(macAddress, relayAddresses[i]);
 				}
 				else
 				{
@@ -337,7 +346,46 @@ bool PowerControlFeaturePlugin::confirmFeatureExecution(const Feature& feature, 
 
 
 
+ConfigurationPage* PowerControlFeaturePlugin::createConfigurationPage()
+{
+	return new PowerControlConfigurationPage(m_configuration);
+}
+
+
+
+QHostAddress PowerControlFeaturePlugin::wakeOnLanRelayAddress(const QHostAddress& hostAddress) const
+{
+	if (hostAddress.isNull())
+	{
+		return {};
+	}
+
+	const auto relays = m_configuration.wakeOnLanRelays();
+	for (const auto& relay : relays)
+	{
+		const auto relayObject = relay.toObject();
+		const auto network = QHostAddress::parseSubnet(relayObject.value(QStringLiteral("Network")).toString());
+		const QHostAddress relayAddress(relayObject.value(QStringLiteral("RelayAddress")).toString());
+
+		if (network.first.isNull() == false && relayAddress.isNull() == false && hostAddress.isInSubnet(network))
+		{
+			return relayAddress;
+		}
+	}
+
+	return {};
+}
+
+
+
 bool PowerControlFeaturePlugin::broadcastWOLPacket(QString macAddress)
+{
+	return broadcastWOLPacket(macAddress, {});
+}
+
+
+
+bool PowerControlFeaturePlugin::broadcastWOLPacket(QString macAddress, const QHostAddress& relayAddress)
 {
 	if (macAddress.isEmpty())
 	{
@@ -387,6 +435,13 @@ bool PowerControlFeaturePlugin::broadcastWOLPacket(QString macAddress)
 				success &= (udpSocket.writeDatagram(datagram, addressEntry.broadcast(), 9) == datagram.size());
 			}
 		}
+	}
+
+	// for computers in other networks: relay address forwarded by the router into the network
+	if (relayAddress.isNull() == false)
+	{
+		vDebug() << "sending WOL packet for" << originalMacAddress << "to relay address" << relayAddress.toString();
+		success &= (udpSocket.writeDatagram(datagram, relayAddress, 9) == datagram.size());
 	}
 
 	return success;
@@ -462,3 +517,6 @@ void PowerControlFeaturePlugin::displayShutdownTimeout(int shutdownTimeout)
 
 	VeyonCore::platform().coreFunctions().powerDown(false);
 }
+
+
+IMPLEMENT_CONFIG_PROXY(PowerControlConfiguration)
