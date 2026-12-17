@@ -169,6 +169,13 @@ bool MacOSCoreFunctions::runProgramAsAdmin(const QString& program, const QString
 		quotedCommandLine.append(shellQuote(keyboardLayout));
 	}
 
+	// Run the elevated program in the Mach bootstrap namespace of the user's login session
+	// (it still runs as root) - otherwise it can't reach per-session services like the
+	// pasteboard, i.e. copy & paste between it and other applications wouldn't work
+	quotedCommandLine.prepend(QString::number(::getuid()));
+	quotedCommandLine.prepend(QStringLiteral("asuser"));
+	quotedCommandLine.prepend(QStringLiteral("/bin/launchctl"));
+
 	// "do shell script" returns when the elevated program has finished - running it in
 	// background instead doesn't work as the process gets terminated together with the script
 	const QString shellCommand = quotedCommandLine.join(QLatin1Char(' ')) + QStringLiteral(" >/dev/null 2>&1");
