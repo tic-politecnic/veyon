@@ -6,6 +6,8 @@
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QProcess>
+#include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -26,6 +28,9 @@ ClusterSshTerminal::ClusterSshTerminal(const QString& displayName, const QString
 	setObjectName(QStringLiteral("ClusterSshTerminal"));
 
 	m_header = new QWidget(this);
+	m_header->setObjectName(QStringLiteral("ClusterSshTerminalHeader"));
+	// paint the background colour set via style sheet for alerts
+	m_header->setAttribute(Qt::WA_StyledBackground);
 	m_header->installEventFilter(this);
 	m_header->setToolTip(tr("Double-click to enlarge or shrink this terminal"));
 
@@ -37,6 +42,12 @@ ClusterSshTerminal::ClusterSshTerminal(const QString& displayName, const QString
 
 	m_stateLabel = new QLabel(m_header);
 
+	// reconnecting after the connection has been closed or the host key has changed
+	m_actionButton = new QPushButton(m_header);
+	m_actionButton->setFocusPolicy(Qt::NoFocus);
+	m_actionButton->hide();
+	connect(m_actionButton, &QPushButton::clicked, this, &ClusterSshTerminal::handleActionButton);
+
 	m_maximizeButton = new QToolButton(m_header);
 	m_maximizeButton->setAutoRaise(true);
 	m_maximizeButton->setFocusPolicy(Qt::NoFocus);
@@ -46,8 +57,25 @@ ClusterSshTerminal::ClusterSshTerminal(const QString& displayName, const QString
 	headerLayout->setContentsMargins(6, 0, 2, 0);
 	headerLayout->addWidget(m_includeCheckBox);
 	headerLayout->addWidget(m_stateLabel, 1);
+	headerLayout->addWidget(m_actionButton);
 	headerLayout->addWidget(m_maximizeButton);
 
+	auto layout = new QVBoxLayout(this);
+	layout->setContentsMargins(2, 2, 2, 2);
+	layout->setSpacing(0);
+	layout->addWidget(m_header);
+
+	createTerminal();
+
+	setMaximized(false);
+	updateHeader();
+	updateFrame();
+}
+
+
+
+void ClusterSshTerminal::createTerminal()
+{
 	// 0 = don't start the shell program yet, it has to be configured first
 	m_terminal = new QTermWidget(0, this);
 
@@ -69,11 +97,7 @@ ClusterSshTerminal::ClusterSshTerminal(const QString& displayName, const QString
 	// pasting into all terminals at once must not open a confirmation dialog per terminal
 	m_terminal->setConfirmMultilinePaste(false);
 
-	auto layout = new QVBoxLayout(this);
-	layout->setContentsMargins(2, 2, 2, 2);
-	layout->setSpacing(0);
-	layout->addWidget(m_header);
-	layout->addWidget(m_terminal, 1);
+	static_cast<QVBoxLayout*>(layout())->addWidget(m_terminal, 1);
 
 	connect(m_terminal, &QTermWidget::termGetFocus, this, [this]() {
 		m_hasFocus = true;
@@ -85,15 +109,12 @@ ClusterSshTerminal::ClusterSshTerminal(const QString& displayName, const QString
 		updateFrame();
 	});
 	connect(m_terminal, &QTermWidget::sessionAttributeReceived, this, &ClusterSshTerminal::handleSessionAttribute);
+	connect(m_terminal, &QTermWidget::receivedData, this, &ClusterSshTerminal::handleReceivedData);
 	connect(m_terminal, &QTermWidget::shellProcessFinished, this, [this]() {
 		m_connected = false;
 		updateHeader();
 		Q_EMIT connectionClosed();
 	});
-
-	setMaximized(false);
-	updateHeader();
-	updateFrame();
 }
 
 
@@ -105,6 +126,9 @@ void ClusterSshTerminal::connectToHost()
 		// a terminal is required as a remote command is passed
 		QStringLiteral("-t"),
 		QStringLiteral("-o"), QStringLiteral("ServerAliveInterval=30"),
+		// accept the keys of computers never connected to before without asking, but
+		// never a key which has changed (see handleReceivedData())
+		QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=accept-new"),
 		QStringLiteral("-p"), QString::number(m_port),
 		QStringLiteral("-l"), m_userName,
 		m_hostName,
@@ -114,6 +138,37 @@ void ClusterSshTerminal::connectToHost()
 
 	m_connected = true;
 	updateHeader();
+}
+
+
+
+void ClusterSshTerminal::reconnect()
+{
+	if (m_connected)
+	{
+		return;
+	}
+
+	// the shell of a QTermWidget can't be restarted, so replace the whole widget
+	// (its process has finished already, so destroying it doesn't block)
+	const auto hadFocus = m_hasFocus;
+	m_terminal->disconnect(this);
+	layout()->removeWidget(m_terminal);
+	m_terminal->deleteLater();
+	m_hasFocus = false;
+
+	m_lastExitStatus = 0;
+	m_hostKeyChanged = false;
+	m_outputTail.clear();
+
+	createTerminal();
+	connectToHost();
+	updateFrame();
+
+	if (hadFocus || m_maximized)
+	{
+		m_terminal->setFocus();
+	}
 }
 
 
@@ -206,6 +261,52 @@ void ClusterSshTerminal::handleSessionAttribute(int attribute, const QString& va
 
 
 
+void ClusterSshTerminal::handleReceivedData(const QString& text)
+{
+	if (m_hostKeyChanged)
+	{
+		return;
+	}
+
+	// include the end of the previous output as the message may be split into several chunks
+	const QString output = m_outputTail + text;
+	m_outputTail = output.right(256);
+
+	if (output.contains(QLatin1String("REMOTE HOST IDENTIFICATION HAS CHANGED")) ||
+		output.contains(QLatin1String("has changed and you have requested strict checking")))
+	{
+		m_hostKeyChanged = true;
+		m_outputTail.clear();
+		updateHeader();
+		updateFrame();
+	}
+}
+
+
+
+void ClusterSshTerminal::handleActionButton()
+{
+	if (m_hostKeyChanged)
+	{
+		removeKnownHostKey();
+	}
+
+	reconnect();
+}
+
+
+
+void ClusterSshTerminal::removeKnownHostKey()
+{
+	// same notation as used by ssh in ~/.ssh/known_hosts
+	const auto knownHost = m_port == StandardSshPort ? m_hostName
+													 : QStringLiteral("[%1]:%2").arg(m_hostName).arg(m_port);
+
+	QProcess::execute(QStringLiteral("/usr/bin/ssh-keygen"), {QStringLiteral("-R"), knownHost});
+}
+
+
+
 bool ClusterSshTerminal::eventFilter(QObject* object, QEvent* event)
 {
 	if (object == m_header && event->type() == QEvent::MouseButtonDblClick)
@@ -224,7 +325,11 @@ void ClusterSshTerminal::updateHeader()
 	m_includeCheckBox->setText(m_displayName);
 
 	auto text = m_hostName.toHtmlEscaped();
-	if (m_connected == false)
+	if (m_hostKeyChanged)
+	{
+		text += QStringLiteral(" &nbsp; <b>%1</b>").arg(tr("the computer's SSH key has changed"));
+	}
+	else if (m_connected == false)
 	{
 		text += QStringLiteral(" &nbsp; <i>(%1)</i>").arg(tr("disconnected"));
 	}
@@ -233,20 +338,51 @@ void ClusterSshTerminal::updateHeader()
 		text += QStringLiteral(" &nbsp; <b>%1</b>").arg(tr("Error %1").arg(m_lastExitStatus));
 	}
 	m_stateLabel->setText(text);
+
+	if (m_hostKeyChanged)
+	{
+		m_actionButton->setText(tr("Accept the new key and reconnect"));
+		m_actionButton->setToolTip(tr("This computer identifies itself with a different key than before "
+									  "(e.g. because it has been replaced). Only accept the new key if "
+									  "you know why it has changed."));
+		m_actionButton->show();
+	}
+	else if (m_connected == false)
+	{
+		m_actionButton->setText(tr("Reconnect"));
+		m_actionButton->setToolTip({});
+		m_actionButton->show();
+	}
+	else
+	{
+		m_actionButton->hide();
+	}
 }
 
 
 
 void ClusterSshTerminal::updateFrame()
 {
-	// last command failed: red; focused terminal: highlight colour; excluded from the
-	// common input: dashed frame
-	const auto failed = m_lastExitStatus != 0;
-	const auto color = failed ? QStringLiteral("#d0342c")
-							  : (m_hasFocus ? QStringLiteral("palette(highlight)") : QStringLiteral("palette(mid)"));
+	// host key changed: orange; last command failed: red; focused terminal: highlight
+	// colour; excluded from the common input: dashed frame
+	QString alertColor;
+	if (m_hostKeyChanged)
+	{
+		alertColor = QStringLiteral("#e07b00");
+	}
+	else if (m_lastExitStatus != 0)
+	{
+		alertColor = QStringLiteral("#d0342c");
+	}
+
+	const auto alert = alertColor.isEmpty() == false;
+	const auto color = alert ? alertColor
+							 : (m_hasFocus ? QStringLiteral("palette(highlight)") : QStringLiteral("palette(mid)"));
 	const auto style = isIncluded() ? QStringLiteral("solid") : QStringLiteral("dashed");
 
 	setStyleSheet(QStringLiteral("#ClusterSshTerminal { border: %1px %2 %3; }")
-					  .arg(failed ? 3 : 2).arg(style, color));
-	m_header->setStyleSheet(failed ? QStringLiteral("background-color: #d0342c; color: white;") : QString());
+					  .arg(alert ? 3 : 2).arg(style, color));
+	m_header->setStyleSheet(alert ? QStringLiteral("#%1 { background-color: %2; } QLabel, QCheckBox { color: white; }")
+										.arg(m_header->objectName(), alertColor)
+								  : QString());
 }

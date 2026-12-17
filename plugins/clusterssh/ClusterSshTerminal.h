@@ -8,6 +8,7 @@
 class QCheckBox;
 class QKeyEvent;
 class QLabel;
+class QPushButton;
 class QTermWidget;
 class QToolButton;
 
@@ -27,6 +28,7 @@ public:
 	}
 
 	void connectToHost();
+	void reconnect();
 	void terminateConnection();
 
 	bool isConnected() const
@@ -60,9 +62,15 @@ private:
 	// OSC attribute used by the remote shell to report the exit status of each command
 	static constexpr int ExitStatusAttribute = 6731;
 
+	static constexpr int StandardSshPort = 22;
+
 	static QString remoteShellCommand();
 
+	void createTerminal();
 	void handleSessionAttribute(int attribute, const QString& value);
+	void handleReceivedData(const QString& text);
+	void handleActionButton();
+	void removeKnownHostKey();
 	void updateHeader();
 	void updateFrame();
 
@@ -75,8 +83,11 @@ private:
 	QCheckBox* m_includeCheckBox{nullptr};
 	QLabel* m_stateLabel{nullptr};
 	QToolButton* m_maximizeButton{nullptr};
+	QPushButton* m_actionButton{nullptr};
 	QTermWidget* m_terminal{nullptr};
+	QString m_outputTail;
 	bool m_connected{false};
+	bool m_hostKeyChanged{false};
 	bool m_hasFocus{false};
 	bool m_maximized{false};
 	int m_lastExitStatus{0};

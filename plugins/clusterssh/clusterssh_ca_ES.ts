@@ -68,6 +68,22 @@
         <source>Error %1</source>
         <translation>Error %1</translation>
     </message>
+    <message>
+        <source>the computer&apos;s SSH key has changed</source>
+        <translation>la clau SSH de l&apos;ordinador ha canviat</translation>
+    </message>
+    <message>
+        <source>Accept the new key and reconnect</source>
+        <translation>Accepta la clau nova i reconnecta</translation>
+    </message>
+    <message>
+        <source>This computer identifies itself with a different key than before (e.g. because it has been replaced). Only accept the new key if you know why it has changed.</source>
+        <translation>Aquest ordinador s&apos;identifica amb una clau diferent de la d&apos;abans (per exemple, perquè s&apos;ha substituït). Accepteu la clau nova només si sabeu per què ha canviat.</translation>
+    </message>
+    <message>
+        <source>Reconnect</source>
+        <translation>Reconnecta</translation>
+    </message>
 </context>
 <context>
     <name>ClusterSshWindow</name>
